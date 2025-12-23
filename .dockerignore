@@ -1,0 +1,18 @@
+# Ignore patterns for Docker build context
+node_modules
+dist
+.git
+.gitignore
+*.md
+.env
+.env.*
+!.env.example
+.vscode
+.idea
+*.log
+npm-debug.log*
+coverage
+.nyc_output
+*.test.ts
+*.spec.ts
+__tests__
