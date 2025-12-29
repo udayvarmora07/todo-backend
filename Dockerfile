@@ -1,14 +1,28 @@
 # =============================================================================
-# Stage 1: Base image with system deps + dumb-init
+# Todo Backend - Production Dockerfile
+# Multi-stage build with TypeScript compilation
 # =============================================================================
-FROM node:22.17.0-slim AS base
+
+# Build Arguments
+ARG NODE_VERSION=22.17.0
+
+# =============================================================================
+# Stage 1: Base image with system deps
+# =============================================================================
+FROM node:${NODE_VERSION}-slim AS base
+
+# Image metadata
+LABEL org.opencontainers.image.title="Todo Backend"
+LABEL org.opencontainers.image.description="Todo App Backend API with Express and TypeORM"
+LABEL org.opencontainers.image.source="https://github.com/udayvarmora07/todo-backend"
+LABEL org.opencontainers.image.vendor="TodoApp"
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     ca-certificates \
     build-essential \
     python3 \
-    dumb-init \
+    tini \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
 
@@ -21,7 +35,7 @@ WORKDIR /app
 
 # Better layer caching: install deps first
 COPY package*.json ./
-RUN npm install --no-audit --no-fund --silent
+RUN npm ci --no-audit --no-fund --silent
 
 # Copy full app source
 COPY . .
@@ -44,12 +58,9 @@ RUN groupadd -g 1001 nodejs \
     && useradd -m -u 1001 -g nodejs nodejs
 
 # Copy built app from builder
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package.json ./package.json
-
-# Set ownership
-RUN chown -R nodejs:nodejs /app
+COPY --from=builder --chown=nodejs:nodejs /app/dist ./dist
+COPY --from=builder --chown=nodejs:nodejs /app/node_modules ./node_modules
+COPY --from=builder --chown=nodejs:nodejs /app/package.json ./package.json
 
 USER nodejs
 
@@ -62,7 +73,6 @@ EXPOSE 5000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD curl -f http://localhost:5000/api/health || exit 1
 
-# Use dumb-init to handle signals properly
-ENTRYPOINT ["dumb-init", "--"]
+# Use tini to handle signals properly
+ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["node", "dist/index.js"]
-
